@@ -1,17 +1,29 @@
 # ding
 
-Plays a sound and speaks the session's token count the moment Claude Code
-needs you.
+Plays a sound and speaks the session's token count whenever Claude Code
+is waiting on you.
 
 I run Claude Code in several background tabs and kept leaving sessions
-blocked, waiting on a permission prompt I never saw. Two hooks fix it: a
-sound the instant Claude needs me, and the session's token count spoken
-out loud so I hear how long that session has got without switching to it.
+stalled, waiting on a permission prompt I never saw. Two problems, really:
+sessions sat blocked without me noticing, and separately I would let a
+session's context get long without realizing. So it dings when it wants
+me, and says the token count while it is at it.
 
-It fires only when Claude stops and needs you: a permission prompt, a
-question, or a plan approval. A session that runs for an hour without
-ever asking stays silent, so this is not a general context monitor. It
-tells you the size of the sessions you are already being interrupted by.
+Two sounds, because the two cases have different urgency:
+
+| sound | when | you |
+|---|---|---|
+| Glass | Claude is blocked: a permission prompt, a question, or a plan approval | have to answer before anything continues |
+| Submarine | the turn finished and nothing is still running | can look whenever |
+
+Both speak the session's token count after the sound.
+
+The finished-turn sound deliberately stays silent in the two cases where
+a turn ending is not a handback to you: when `background_tasks` is
+non-empty, meaning work is still in flight and the session will wake
+itself when it lands, and when `stop_hook_active` is true, meaning Claude
+is already carrying on by itself. Without those checks the finished-turn
+sound cries wolf and you learn to ignore it.
 
 ## The gotchas
 
@@ -75,10 +87,14 @@ Linux swap in `paplay` and `espeak`.
 House-number style on purpose: "one twelve K" has fewer syllables than
 "one hundred twelve thousand", and you hear it a lot.
 
+The count is the last main-loop request: fresh input, both cache legs,
+and the reply. The docs note the transcript may not yet hold the final
+message when `Stop` fires, so the finished-turn count can lag by one
+turn. It will be a little stale, never wrong.
+
 ## Options
 
 `DING_SILENT=1` keeps the sound and drops the speech.
 
-For a sound when a turn merely finishes, add a `Stop` event calling
-`ding.sh done`, which uses a different sound. I tried it and took it out:
-it fires on short turns and on auto-compaction too, so it cries wolf.
+For sound only on permission and questions, and never on a finished turn,
+leave the `Stop` entry out of the snippet.

@@ -6,7 +6,7 @@ One directory per add-on, each with its own README and install steps.
 
 | add-on | what it does |
 |---|---|
-| [ding](ding/) | Plays a sound and speaks the session's token count the moment Claude needs you: a question, a plan approval, or a permission prompt. |
+| [ding](ding/) | Plays a sound and speaks the session's token count whenever Claude Code is waiting on you: a permission prompt, a question, a plan approval, or a finished turn with nothing left running. |
 
 Everything here is plain bash driven by
 [Claude Code hooks](https://code.claude.com/docs/en/hooks), configured in

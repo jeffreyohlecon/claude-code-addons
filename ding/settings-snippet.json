@@ -24,6 +24,18 @@
           }
         ]
       }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "$HOME/.claude/hooks/ding.sh done",
+            "async": true,
+            "timeout": 5
+          }
+        ]
+      }
     ]
   }
 }

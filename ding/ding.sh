@@ -1,10 +1,10 @@
 #!/bin/bash
-# Audible signal that a backgrounded Claude Code tab wants attention,
+# Audible signal that a backgrounded Claude Code tab is waiting on you,
 # followed by the session's context size spoken as "<N> K", so you hear
 # how much it has burned without switching to it.
 #
 # arg1: "input" = blocked on you (question, plan approval, permission)
-#       "done"  = turn finished, ready for the next prompt
+#       "done"  = turn finished and nothing left running
 #
 # Never blocks the tool call: exits 0 even if everything below fails,
 # since exit code 2 from a PreToolUse hook would refuse the tool.
@@ -13,22 +13,44 @@
 #   DING_SILENT=1   sound only, no speech
 
 PAYLOAD=$(cat 2>/dev/null)
+MODE=${1:-input}
+HAVE_JQ=0
+command -v jq >/dev/null 2>&1 && HAVE_JQ=1
 
-case "${1:-input}" in
+# Two ways a finished turn is NOT waiting on you, and both stay silent.
+# Staying silent there is what keeps the finished-turn sound meaningful.
+#   stop_hook_active: Claude is carrying on by itself after a stop hook,
+#     so the turn ending is not a handback.
+#   background_tasks: work is still in flight and the session wakes
+#     itself when it lands. Absent before Claude Code v2.1.145, which
+#     reads as empty and so still dings.
+# session_crons is deliberately NOT checked: a wakeup scheduled for
+# tomorrow leaves the session idle now, which is worth hearing about.
+if [ "$MODE" = done ] && [ "$HAVE_JQ" = 1 ]; then
+  BUSY=$(printf '%s' "$PAYLOAD" | jq -r '
+    if (.stop_hook_active // false) then "1"
+    elif (((.background_tasks // []) | length) > 0) then "1"
+    else "0" end' 2>/dev/null)
+  [ "$BUSY" = "1" ] && exit 0
+fi
+
+case "$MODE" in
   done) SOUND=/System/Library/Sounds/Submarine.aiff ;;
   *)    SOUND=/System/Library/Sounds/Glass.aiff ;;
 esac
 afplay "$SOUND" >/dev/null 2>&1
 
 [ -n "$DING_SILENT" ] && exit 0
-command -v jq >/dev/null 2>&1 || exit 0
+[ "$HAVE_JQ" = 1 ] || exit 0
 
 TRANSCRIPT=$(printf '%s' "$PAYLOAD" | jq -r '.transcript_path // empty' 2>/dev/null)
 [ -r "$TRANSCRIPT" ] || exit 0
 
 # Context is the whole request: fresh input, both cache legs, and the
 # reply. Subagents run their own separate context, so their records must
-# not be mistaken for the main loop's.
+# not be mistaken for the main loop's. The docs warn the transcript may
+# not yet hold the final message at Stop time, so the count can lag the
+# turn it announces by one.
 USED=$(tail -500 "$TRANSCRIPT" 2>/dev/null | jq -s -r '
   [ .[]
     | select(.type == "assistant" and ((.isSidechain // false) | not))
